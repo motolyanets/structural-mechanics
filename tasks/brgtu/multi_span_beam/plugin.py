@@ -5,7 +5,7 @@ import ezdxf
 import numpy
 
 from core.mechanics.frame import Frame
-from core.mechanics.load import DistributedForce
+from core.mechanics.load import DistributedForce, Force
 from core.mechanics.solver import SolvableFrame, multiply_M_frames_by_Simpson, MultiSpanBeam
 from core.mechanics.solver import CompositeFrame
 from services.authocad import draw_frame, draw_node_with_inner_loads, keep_only_layout, draw_dimension_chains, \
@@ -98,26 +98,86 @@ class BRGTUMultiSpanBeam(TaskPlugin):
         parts_of_beam = main_beam.split_beam()
 
         main_beam.base_point = base_point
-        main_beam.create_sections_for_diagrams()
-        finding_moments_report = ''
-        finding_q_report = ''
-        finding_n_report = ''
-        for rod in main_beam.rods:
-            section_m_equation = rod.calculate_diagram_m()
-            finding_moments_report += section_m_equation + '\n'
-            section_q_equation = rod.calculate_diagram_q()
-            finding_q_report += section_q_equation + '\n'
-            section_n_equation = rod.calculate_diagram_n()
-            finding_n_report += section_n_equation + '\n'
-        finding_moments_report = finding_moments_report.replace('\n\n', '\n')
-        finding_moments_report = finding_moments_report.replace('= =', '=')
 
-        fm_frame, msp, base_point = draw_frame(frame=main_beam, base_point=base_point, diagram_name='M', msp=msp,
-                                               accuracy=2, drawing_nodes=False, drawing_sections=True)
-        fm_frame, msp, base_point = draw_frame(frame=main_beam, base_point=base_point, diagram_name='Q', msp=msp,
-                                               accuracy=2, drawing_nodes=False, drawing_sections=True)
-        fm_frame, msp, base_point = draw_frame(frame=main_beam, base_point=base_point, diagram_name='N', msp=msp,
-                                               accuracy=2, drawing_nodes=False, drawing_sections=True)
+        inner_reactions = []
+        main_beam.finded_reactions = []
+        base_point_part_y = base_point[1] - 2
+        first_number_of_section = 1
+
+        for i, part in enumerate(parts_of_beam):
+            simple_beam_solving_report = f'Балка {part.name} \n'
+            if inner_reactions:
+                for reaction in inner_reactions:
+                    if reaction.node.name[0] in [node.name for node in part.nodes]:
+                        new_reaction = Force(
+                            name=reaction.name,
+                            node=reaction.node,
+                            rotation=reaction.rotation + 180,
+                            value=reaction.value
+                        )
+                        part.loads.append(new_reaction)
+
+            simple_beam_solving_report += part.solve_frame()
+
+            for reaction in part.finded_reactions:
+                if reaction not in inner_reactions:
+                    inner_reactions.append(reaction)
+
+            for finded_reaction in part.finded_reactions:
+                if finded_reaction.name in [r.name for r in main_beam.reactions()]:
+                    main_beam.finded_reactions.append(finded_reaction)
+
+            first_number_of_section = part.create_sections_for_diagrams(first_number=first_number_of_section)
+
+            finding_q_report = ''
+            finding_moments_report = ''
+            for rod in part.rods:
+                section_m_equation = rod.calculate_diagram_m()
+                finding_moments_report += section_m_equation + '\n'
+                section_q_equation = rod.calculate_diagram_q()
+                finding_q_report += section_q_equation + '\n'
+            finding_moments_report = finding_moments_report.replace('\n\n', '\n')
+            finding_moments_report = finding_moments_report.replace('= =', '=')
+            finding_q_report = finding_q_report.replace('\n\n', '\n')
+            finding_q_report = finding_q_report.replace('= =', '=')
+
+            simple_beam_solving_report += finding_q_report
+            simple_beam_solving_report += finding_moments_report
+
+            base_point_part_y -= 0.6
+            base_point_part = [0, base_point_part_y]
+
+            part, msp, _ = draw_frame(frame=part, base_point=base_point_part, msp=msp, drowing_loads=False, drawing_sections=True)
+
+            for entity in layout:
+                if entity.dxf.layer == f'msb_балка {i + 1} отчет':
+                    entity.text = simple_beam_solving_report
+
+            # base_point_part_y -= 2
+            # base_point_part = [0, base_point_part_y]
+            #
+            # part, msp, _ = draw_frame(frame=part, base_point=base_point_part, msp=msp, drowing_loads=False, drawing_sections=True)
+
+        # main_beam.create_sections_for_diagrams()
+        # finding_moments_report = ''
+        # finding_q_report = ''
+        # finding_n_report = ''
+        # for rod in main_beam.rods:
+        #     section_m_equation = rod.calculate_diagram_m()
+        #     finding_moments_report += section_m_equation + '\n'
+        #     section_q_equation = rod.calculate_diagram_q()
+        #     finding_q_report += section_q_equation + '\n'
+        #     section_n_equation = rod.calculate_diagram_n()
+        #     finding_n_report += section_n_equation + '\n'
+        # finding_moments_report = finding_moments_report.replace('\n\n', '\n')
+        # finding_moments_report = finding_moments_report.replace('= =', '=')
+        #
+        # fm_frame, msp, base_point = draw_frame(frame=main_beam, base_point=base_point, diagram_name='M', msp=msp,
+        #                                        accuracy=2, drawing_nodes=False, drawing_sections=True)
+        # fm_frame, msp, base_point = draw_frame(frame=main_beam, base_point=base_point, diagram_name='Q', msp=msp,
+        #                                        accuracy=2, drawing_nodes=False, drawing_sections=True)
+        # fm_frame, msp, base_point = draw_frame(frame=main_beam, base_point=base_point, diagram_name='N', msp=msp,
+        #                                        accuracy=2, drawing_nodes=False, drawing_sections=True)
 
         safe_zoom_for_work(doc)
         doc.saveas(f'report.dxf')

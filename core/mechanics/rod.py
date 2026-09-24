@@ -143,12 +143,12 @@ class Rod:
 
         self.is_node_on_rod(node=first_node)
         if not load_on_current_rod:
-            if first_node is self.start_node:
+            if first_node.name == self.start_node.name:
                 section1 = self.make_section(number_of_section=number_of_section, node=self.start_node, loads=loads)
                 number_of_section += 1
                 section2 = self.make_section(number_of_section=number_of_section, node=self.end_node, loads=loads)
                 next_node = self.end_node
-            elif first_node is self.end_node:
+            elif first_node.name == self.end_node.name:
                 section1 = self.make_section(number_of_section=number_of_section, node=self.end_node, loads=loads)
                 number_of_section += 1
                 section2 = self.make_section(number_of_section=number_of_section, node=self.start_node, loads=loads)
@@ -157,7 +157,7 @@ class Rod:
 
         else:
             distr_load = load_on_current_rod.split_load_for_calculation_section()
-            if first_node is self.start_node:
+            if first_node.name == self.start_node.name:
                 section1 = self.make_section(number_of_section=number_of_section, node=self.start_node, loads=loads.copy())
 
                 number_of_section += 1
@@ -171,7 +171,7 @@ class Rod:
                 loads_for_end.append(load_on_current_rod)
                 section3 = self.make_section(number_of_section=number_of_section, node=self.end_node, loads=loads_for_end)
                 next_node = self.end_node
-            elif first_node is self.end_node:
+            elif first_node.name == self.end_node.name:
                 section1 = self.make_section(number_of_section=number_of_section, node=self.end_node, loads=loads.copy())
 
                 number_of_section += 1

@@ -1146,6 +1146,83 @@ class CompositeFrame(Frame):
 
 
 class SimpleBeam(SolvableFrame, BaseFrame):
+    def __init__(self, nodes: List[Node], rods: List[Rod], supports: List[Support],
+                 loads: list, name: str | None = None):
+        super().__init__(nodes=nodes, rods=rods, supports=supports, loads=loads, name=name)
+        beam_name = ''
+        for node in nodes:
+            try:
+                int(node.name)
+            except ValueError:
+                beam_name += node.name
+        self.name = beam_name
+
+    def create_sections_for_diagrams(self, first_number: int | None = None):
+        self.is_that_frame_solved()
+
+        for rod in self.rods:
+            rod.sections = None
+
+        all_loads = self.loads + self.finded_reactions
+        number_of_section = first_number if first_number else 1
+        sections = []
+
+        using_loads = []
+        load_on_current_rod = None
+
+        current_rod = self.rods[0]
+        node = current_rod.start_node
+        for load in all_loads:
+            # Добавляем нагрузки, действующие в текущем узле
+            if isinstance(load, (Force, Momentum)):
+                if load.node.name == node.name and load not in using_loads:
+                    using_loads.append(load)
+            # Добавляем распределенную нагрузку, действующую на текущий стержень
+            elif isinstance(load, DistributedForce):
+                if load.rod == current_rod:
+                    load_on_current_rod = load
+
+        sections_on_rod, number_of_section, next_node = current_rod.make_sections_on_rod(
+            first_node=node,
+            number_of_section=number_of_section,
+            loads=using_loads,
+            load_on_current_rod=load_on_current_rod,
+        )
+        sections += sections_on_rod
+        if load_on_current_rod:
+            using_loads.append(load_on_current_rod)
+
+        if current_rod:
+            while True:
+                current_rod = self.next_rod(previous_rod=current_rod, node=next_node)
+
+                load_on_current_rod = None
+                for load in all_loads:
+                    # Добавляем нагрузки, действующие в текущем узле
+                    if isinstance(load, (Force, Momentum)):
+                        if load.node.name == next_node.name and load not in using_loads:
+                            using_loads.append(load)
+                    # Добавляем распределенную нагрузку, действующую на текущий стержень
+                    elif isinstance(load, DistributedForce):
+                        if load.rod == current_rod:
+                            load_on_current_rod = load
+
+                sections_on_rod, number_of_section, next_node = current_rod.make_sections_on_rod(
+                    first_node=next_node,
+                    number_of_section=number_of_section,
+                    loads=using_loads,
+                    load_on_current_rod=load_on_current_rod,
+                )
+                sections += sections_on_rod
+                if load_on_current_rod:
+                    using_loads.append(load_on_current_rod)
+                if current_rod == self.rods[-1]:
+                    break
+
+        if not self.is_all_rods_with_sections():
+            raise Exception(f'Созданы сечения не на всех стержнях')
+
+        return number_of_section
 
     def solve_frame(self):
         print(50 * '-')

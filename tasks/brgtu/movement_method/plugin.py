@@ -783,7 +783,7 @@ class BRGTUMovementMethod(TaskPlugin):
 
 
 
-        # nodes_for_calculating = ok_mm_frame.calculate_diagram_N()
+        nodes_for_calculating = ok_mm_frame.calculate_diagram_N()
         nodes_for_calculating = [ok_mm_frame.nodes[1], ok_mm_frame.nodes[2], ok_mm_frame.nodes[5], ok_mm_frame.nodes[6], ok_mm_frame.nodes[8]]
         n = [[-0.325, -0.325], [-14.25, -14.25], [-0.41, -0.41], [6.89, 6.89], [0.084, 0.084], [0.084, 0.084], [0.866, 0.866], [0.325, 0.325]]
         i = 0

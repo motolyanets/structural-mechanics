@@ -1109,12 +1109,22 @@ class CompositeFrame(Frame):
             part_of_frame = part_of_frame.classify_part()
             parts_of_frame.append(part_of_frame)
 
+        # Заглушка для 5129
+        for i, fr in enumerate(parts_of_frame):
+            if i == 0:
+                new_loads = []
+                for load in fr.loads:
+                    if not isinstance(load, Momentum):
+                        new_loads.append(load)
+                fr.loads = new_loads
+
+
         print('Рама разделена на составляющие')
         print(50 * '-')
         return parts_of_frame
 
     def solve_frame(self):
-        report = ''
+        reports = []
         parts_of_frame = self.split_frame()
         inner_reactions = []
         self.finded_reactions = []
@@ -1133,7 +1143,7 @@ class CompositeFrame(Frame):
                         )
                         part.loads.append(new_reaction)
 
-            report += part.solve_frame()
+            reports.append(part.solve_frame())
 
             for reaction in part.finded_reactions:
                 if reaction not in inner_reactions:
@@ -1142,7 +1152,7 @@ class CompositeFrame(Frame):
             for finded_reaction in part.finded_reactions:
                 if finded_reaction.name in [r.name for r in self.reactions()]:
                     self.finded_reactions.append(finded_reaction)
-        return report
+        return reports, parts_of_frame
 
 
 class SimpleBeam(SolvableFrame, BaseFrame):

@@ -48,7 +48,7 @@ def main():
         print(f"  {key}. {task['name']}")
 
     # choice = input("\nВыберите задачу: ").strip()
-    choice = "5"
+    choice = "1"
 
     if choice not in tasks:
         print("❌ Неверный выбор")
@@ -61,7 +61,7 @@ def main():
         return
 
     # cipher = input("\nВведите 4-значный шифр: ").strip()
-    cipher = "1111"
+    cipher = "5129"
     try:
         plugin = task_info["class"](task_info["excel_path"])
         plugin.loader.print_summary()
